@@ -1,9 +1,8 @@
 {
-  "modelType": "layers",
+  "modelType": "graph",
   "modelUrl": "/models/egg-yolo/model.json",
-  "weightsUrl": "/models/egg-yolo/weights_manifest.json",
   "metadataUrl": "/models/egg-yolo/metadata.json",
-  "labels": ["Bandeja", "Ovo"],
+  "labels": ["Vazio", "Ovo"],
   "inputSize": 640,
   "scoreThreshold": 0.35,
   "iouThreshold": 0.45,

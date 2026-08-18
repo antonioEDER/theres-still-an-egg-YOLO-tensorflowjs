@@ -1,0 +1,12 @@
+# Dataset gerado a partir de datasets/egg-yolo/unpacked/missing-egg-dataset
+# Classe 0 = cavidade vazia da bandeja (sem ovo)
+# Classe 1 = ovo presente na cavidade
+# (Nao existe classe de "bandeja" no dataset original -- a deteccao e por celula/cavidade)
+
+path: .
+train: images/train
+val: images/val
+
+names:
+  0: vazio
+  1: ovo

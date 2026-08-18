@@ -6,6 +6,11 @@ npm-debug.log
 
 # Nuxt build
 .nuxt
+.nuxt-root-owned-bak
 
 # Nuxt generate
 dist
+
+# YOLO training run artifacts (reproducible from datasets/egg-yolo/TRAINING.md)
+datasets/egg-yolo/yolo_dataset/runs
+datasets/egg-yolo/yolo_dataset/*.npy

@@ -4,9 +4,9 @@
       <p class="eyebrow">TensorFlow.js</p>
       <h1>Inspecao de bandeja e contagem de ovos</h1>
       <p class="description">
-        Capture a imagem da camera, processe no navegador e veja na tela as
-        deteccoes encontradas, a contagem de ovos e quanto falta para atingir
-        a meta de 30 unidades.
+        Capture a imagem da camera ou selecione um arquivo, processe no
+        navegador e veja na tela as deteccoes encontradas, a contagem de
+        ovos e quanto falta para atingir a meta de 30 unidades.
       </p>
       <p class="notice">
         A tela ja prepara a imagem em tensor. A deteccao atual usa uma
@@ -56,6 +56,9 @@
           <button class="secondary" @click="captureFrame" :disabled="!cameraActive">
             Capturar imagem
           </button>
+          <button class="secondary" @click="selectImageFile">
+            Selecionar imagem
+          </button>
           <button class="secondary" @click="analyzeCapture" :disabled="!hasCapture || isAnalyzing">
             {{ isAnalyzing ? 'Analisando...' : 'Identificar com TensorFlow' }}
           </button>
@@ -63,6 +66,14 @@
             Parar camera
           </button>
         </div>
+
+        <input
+          ref="fileInput"
+          type="file"
+          accept="image/*"
+          class="hidden-input"
+          @change="onFileSelected"
+        >
 
         <p class="status">{{ statusMessage }}</p>
         <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
@@ -93,6 +104,10 @@
           <div class="summary-card">
             <span class="summary-label">Ovos contados</span>
             <strong>{{ eggCount }}</strong>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Slots vazios</span>
+            <strong>{{ emptyCount }}</strong>
           </div>
           <div class="summary-card">
             <span class="summary-label">Meta</span>
@@ -135,11 +150,10 @@ import * as tf from '@tensorflow/tfjs'
 
 const MINIMUM_EGGS = 30
 const DEFAULT_YOLO_CONFIG = {
-  modelType: 'layers',
+  modelType: 'graph',
   modelUrl: '/models/egg-yolo/model.json',
-  weightsUrl: '/models/egg-yolo/weights_manifest.json',
   metadataUrl: '/models/egg-yolo/metadata.json',
-  labels: ['Bandeja', 'Ovo'],
+  labels: ['Vazio', 'Ovo'],
   inputSize: 640,
   scoreThreshold: 0.35,
   iouThreshold: 0.45,
@@ -164,6 +178,7 @@ export default {
       stream: null,
       detections: [],
       eggCount: 0,
+      emptyCount: 0,
       trayDetected: false,
       missingEggs: MINIMUM_EGGS,
       minimumEggs: MINIMUM_EGGS,
@@ -256,13 +271,10 @@ export default {
       try {
         let model = null
 
-        if (this.yoloConfig.modelType === 'frozen') {
-          model = await tf.loadFrozenModel(
-            this.yoloConfig.modelUrl,
-            this.yoloConfig.weightsUrl
-          )
+        if (this.yoloConfig.modelType === 'layers') {
+          model = await tf.loadLayersModel(this.yoloConfig.modelUrl)
         } else {
-          model = await tf.loadModel(this.yoloConfig.modelUrl)
+          model = await tf.loadGraphModel(this.yoloConfig.modelUrl)
         }
 
         this.yoloModel = model
@@ -363,15 +375,59 @@ export default {
       sourceContext.drawImage(video, 0, 0, width, height)
       resultContext.drawImage(sourceCanvas, 0, 0, width, height)
 
+      this.resetDetectionState()
+      this.statusMessage = 'Imagem capturada. Agora voce pode rodar a identificacao.'
+    },
+    selectImageFile () {
+      if (this.$refs.fileInput) {
+        this.$refs.fileInput.click()
+      }
+    },
+    async onFileSelected (event) {
+      const file = event.target.files && event.target.files[0]
+
+      event.target.value = ''
+
+      if (!file) {
+        return
+      }
+
+      this.errorMessage = ''
+      this.statusMessage = 'Carregando imagem selecionada...'
+
+      try {
+        const bitmap = await createImageBitmap(file)
+        const sourceCanvas = this.$refs.sourceCanvas
+        const resultCanvas = this.$refs.resultCanvas
+        const sourceContext = sourceCanvas.getContext('2d')
+        const resultContext = resultCanvas.getContext('2d')
+
+        sourceCanvas.width = bitmap.width
+        sourceCanvas.height = bitmap.height
+        resultCanvas.width = bitmap.width
+        resultCanvas.height = bitmap.height
+
+        sourceContext.drawImage(bitmap, 0, 0)
+        resultContext.drawImage(sourceCanvas, 0, 0)
+        bitmap.close()
+
+        this.resetDetectionState()
+        this.statusMessage = 'Imagem carregada. Agora voce pode rodar a identificacao.'
+      } catch (error) {
+        this.errorMessage = 'Nao foi possivel carregar a imagem selecionada.'
+        this.statusMessage = error && error.message ? error.message : 'Erro ao carregar imagem.'
+      }
+    },
+    resetDetectionState () {
       this.hasCapture = true
       this.lastCaptureAt = new Date()
       this.detections = []
       this.eggCount = 0
+      this.emptyCount = 0
       this.trayDetected = false
       this.missingEggs = this.minimumEggs
       this.tensorInputLabel = 'Nao gerado'
       this.errorMessage = ''
-      this.statusMessage = 'Imagem capturada. Agora voce pode rodar a identificacao.'
     },
     async analyzeCapture () {
       if (!this.hasCapture) {
@@ -404,8 +460,18 @@ export default {
 
         this.detections = detections
         this.eggCount = detections.filter(detection => detection.label === 'Ovo').length
-        this.trayDetected = detections.some(detection => detection.label === 'Bandeja')
-        this.missingEggs = Math.max(this.minimumEggs - this.eggCount, 0)
+        this.emptyCount = detections.filter(detection => detection.label === 'Vazio').length
+
+        if (detectionResult.engine === 'yolo') {
+          // O modelo YOLO detecta slots vazios diretamente, entao a contagem
+          // de faltantes vem da propria deteccao, nao de "30 - contados".
+          this.trayDetected = (this.eggCount + this.emptyCount) > 0
+          this.missingEggs = this.emptyCount
+        } else {
+          this.trayDetected = detections.some(detection => detection.label === 'Bandeja')
+          this.missingEggs = Math.max(this.minimumEggs - this.eggCount, 0)
+        }
+
         this.lastDetectionEngine = detectionResult.engine
 
         this.drawDetections(detections)
@@ -432,15 +498,10 @@ export default {
     },
     buildInputTensor (canvas) {
       const preparedCanvas = this.buildLetterboxCanvas(canvas, this.yoloConfig.inputSize)
-      const fromPixels = tf.fromPixels
-
-      if (!fromPixels) {
-        throw new Error('A versao atual do TensorFlow.js nao oferece conversao de pixels.')
-      }
 
       return {
         tensor: tf.tidy(() => {
-          const pixels = fromPixels(preparedCanvas.canvas)
+          const pixels = tf.browser.fromPixels(preparedCanvas.canvas)
           return pixels.expandDims(0).toFloat().div(tf.scalar(255))
         }),
         meta: preparedCanvas.meta
@@ -763,8 +824,10 @@ export default {
       return this.yoloConfig.labels[classId] || ('Classe ' + classId)
     },
     isSupportedDetection (detection) {
+      const knownLabels = this.yoloConfig.labels.concat(['Bandeja'])
+
       return detection &&
-        (detection.label === 'Bandeja' || detection.label === 'Ovo') &&
+        knownLabels.indexOf(detection.label) !== -1 &&
         detection.box.width > 0 &&
         detection.box.height > 0
     },
@@ -1030,9 +1093,11 @@ export default {
       context.drawImage(sourceCanvas, 0, 0)
 
       detections.forEach(detection => {
+        const color = this.colorForLabel(detection.label)
+
         context.lineWidth = detection.label === 'Bandeja' ? 4 : 3
-        context.strokeStyle = detection.label === 'Bandeja' ? '#4f46e5' : '#16a34a'
-        context.fillStyle = detection.label === 'Bandeja' ? '#4f46e5' : '#16a34a'
+        context.strokeStyle = color
+        context.fillStyle = color
         context.font = 'bold 14px sans-serif'
         context.strokeRect(
           detection.box.x,
@@ -1052,6 +1117,17 @@ export default {
     },
     formatConfidence (confidence) {
       return Math.round(confidence * 100) + '%'
+    },
+    colorForLabel (label) {
+      if (label === 'Bandeja') {
+        return '#4f46e5'
+      }
+
+      if (label === 'Vazio') {
+        return '#dc2626'
+      }
+
+      return '#16a34a'
     }
   }
 }
@@ -1197,7 +1273,8 @@ export default {
   text-align: center;
 }
 
-.hidden-canvas {
+.hidden-canvas,
+.hidden-input {
   display: none;
 }
 
