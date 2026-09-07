@@ -1,0 +1,137 @@
+"Vamos treinar um modelo de ML usando Python com a lib ultralytics,
+que gera o arquivo do modelo em .pt — formato do PyTorch. Só que nossa aplicação é web,
+feita com TensorFlow.js, e o TensorFlow.js não entende o formato .pt do PyTorch.
+Por isso precisamos converter esse arquivo para o formato que o TensorFlow.js entende."
+
+
+https://www.makesense.ai/
+
+ROTEIRO DE VIDEO - YOUTUBE
+Titulo sugerido: "Minha IA nao reconhecia MINHA bandeja de ovos - como treinei
+do zero com Python e TensorFlow.js"
+Duracao alvo: 2 a 3 minutos
+Tom: tutorial casual, direto ao ponto
+
+===============================================================
+BLOCO 1 - IDENTIFICACAO DO PROBLEMA (0:00 - 0:35)
+===============================================================
+
+[TELA: app aberto no navegador, camera ligada apontando pra bandeja de ovos
+de casa, mostrando poucas ou nenhuma deteccao / caixas erradas]
+
+FALA:
+"Eu criei uma aplicacao que usa inteligencia artificial pra contar ovos
+numa bandeja direto pelo navegador, sem precisar de servidor. Ela usa um
+modelo YOLO rodando com TensorFlow.js.
+
+O problema: eu treinei o modelo com fotos de UMA bandeja especifica. Quando
+eu testei com a bandeja que eu tenho aqui em casa - cor diferente, formato
+de cavidade diferente, plastico diferente - o modelo simplesmente nao
+reconhece direito. Ele aprendeu a "cara" daquela bandeja especifica, nao o
+conceito geral de bandeja de ovos.
+
+A solucao e treinar de novo, agora com fotos da MINHA bandeja."
+
+[TELA: zoom na bandeja de casa, comparando visualmente com a bandeja
+original do dataset, se tiver print/foto de comparacao]
+
+===============================================================
+BLOCO 2 - PREPARAR O PYTHON NA MAQUINA (0:35 - 1:10)
+===============================================================
+
+[TELA: terminal, digitando os comandos]
+
+FALA:
+"Primeiro, preciso preparar o ambiente Python pra treinar. Eu uso um
+ambiente virtual pra nao bagunçar o resto do sistema."
+
+TEXTO NA TELA (comandos):
+    python3 -m venv venv
+    source venv/bin/activate
+    pip install ultralytics
+
+FALA (continuando):
+"O pacote principal e o ultralytics, que e o framework do YOLOv8 - ele cuida
+de treino, validacao e exportacao do modelo. Junto vem o PyTorch, que faz o
+trabalho pesado de matematica por baixo dos panos."
+
+[TELA: rapido print do "pip install" rodando e terminando com sucesso]
+
+===============================================================
+BLOCO 3 - TIRAR E ORGANIZAR AS FOTOS DA BANDEJA (1:10 - 1:30)
+===============================================================
+
+[TELA: fotos sendo tiradas da bandeja em varios angulos/iluminacoes]
+
+FALA:
+"Antes de treinar, preciso de fotos da minha bandeja - varias, em angulos e
+iluminacoes diferentes - e marcar em cada foto onde tem ovo e onde esta
+vazio. Isso e o dataset. Quanto mais variado, melhor o modelo aprende."
+
+===============================================================
+BLOCO 4 - COMANDOS DE TREINAMENTO EXPLICADOS (1:30 - 2:10)
+===============================================================
+
+[TELA: terminal rodando o comando de treino]
+
+TEXTO NA TELA (comando):
+    yolo detect train data=data.yaml model=yolov8n.pt epochs=100 imgsz=640 patience=20
+
+FALA:
+"Esse e o comando que treina o modelo. Rapidinho o que cada parte faz:
+
+- 'data.yaml' e o arquivo que aponta onde estao minhas fotos e diz quais
+  sao as classes - no meu caso, 'vazio' e 'ovo'.
+- 'model=yolov8n.pt' e o modelo base: a versao 'nano' do YOLOv8, a menor e
+  mais rapida, ideal pra um dataset pequeno como o meu.
+- 'epochs=100' e quantas vezes o modelo passa por todas as fotos treinando.
+- 'imgsz=640' e o tamanho que as imagens sao redimensionadas pra treinar.
+- 'patience=20' faz o treino parar sozinho se ele passar 20 epocas sem
+  melhorar - evita treinar tempo demais a toa."
+
+[TELA: grafico/log do treino rodando, mostrando epocas passando]
+
+===============================================================
+BLOCO 5 - POR QUE CONVERTER PYTHON -> TENSORFLOW.JS (2:10 - 2:40)
+===============================================================
+
+[TELA: diagrama simples - Python de um lado, navegador do outro]
+
+FALA:
+"Depois de treinado, o modelo fica salvo num arquivo '.pt', que so o
+Python entende. Mas minha aplicacao roda inteira no NAVEGADOR, em
+JavaScript - a foto nunca sai do computador do usuario, tudo processa
+localmente.
+
+Por isso preciso converter esse arquivo pro formato do TensorFlow.js: ele
+passa por uma cadeia de conversao - de PyTorch pra ONNX, depois pra
+TensorFlow, e finalmente pro formato que o navegador consegue carregar,
+que e um 'model.json' mais uns arquivos de peso. So assim o JavaScript
+consegue rodar a mesma rede neural que eu treinei em Python."
+
+TEXTO NA TELA (comando):
+    yolo export model=best.pt format=tfjs imgsz=640
+
+===============================================================
+BLOCO 6 - ENCERRAMENTO (2:40 - 3:00)
+===============================================================
+
+[TELA: app funcionando, agora reconhecendo a bandeja de casa corretamente]
+
+FALA:
+"E e isso - com o modelo retreinado e convertido, a aplicacao passa a
+reconhecer a MINHA bandeja certinho. Deixo o link do repositorio na
+descricao. Se te ajudou, deixa o like e se inscreve pro proximo video."
+
+===============================================================
+NOTAS DE PRODUCAO (nao falar, so lembrete)
+===============================================================
+- Duracao total estimada lendo no ritmo normal: ~2min40 a 3min.
+- Cortar bloco 3 (fotos) se precisar encurtar - e o menos essencial pro
+  "problema -> solucao" central do video.
+- Ter print/tela do "antes" (bandeja de casa nao reconhecida) e do
+  "depois" (reconhecida) lado a lado ajuda muito a passar a mensagem
+  rapido.
+- Comandos completos e detalhados (incluindo problemas de versao que
+  podem aparecer) estao em datasets/egg-yolo/TRAINING.md, caso alguem
+  peça mais detalhe nos comentarios.
